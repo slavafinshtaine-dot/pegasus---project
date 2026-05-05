@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>איקס עיגול</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #1a1a2e;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      color: #eaeaea;
+    }
+
+    /* ── Screens ── */
+    .screen { display: none; flex-direction: column; align-items: center; gap: 1.5rem; }
+    .screen.active { display: flex; }
+
+    /* ── Mode Selection ── */
+    #screen-mode { text-align: center; padding: 2rem; }
+
+    #screen-mode h1 {
+      font-size: clamp(2.5rem, 8vw, 4rem);
+      font-weight: 900;
+      letter-spacing: 2px;
+      background: linear-gradient(135deg, #e94560, #4fc3f7);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 0.5rem;
+    }
+
+    #screen-mode p {
+      color: #888;
+      margin-bottom: 1rem;
+      font-size: 1rem;
+    }
+
+    .mode-btn {
+      width: 260px;
+      padding: 1rem 1.5rem;
+      border: none;
+      border-radius: 14px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .mode-btn:hover { transform: translateY(-3px); box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+    .mode-btn:active { transform: translateY(0); }
+
+    #btn-pvp {
+      background: linear-gradient(135deg, #e94560, #c0392b);
+      color: #fff;
+    }
+    #btn-ai {
+      background: linear-gradient(135deg, #4fc3f7, #0288d1);
+      color: #fff;
+    }
+
+    /* ── Game Screen ── */
+    #screen-game { padding: 1.5rem 1rem; width: 100%; max-width: 420px; }
+
+    /* Scoreboard */
+    #scoreboard {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      width: 100%;
+      direction: ltr; /* keep X on left, O on right visually */
+    }
+
+    .score-box {
+      flex: 1;
+      background: #16213e;
+      border-radius: 12px;
+      padding: 0.6rem 0.5rem;
+      text-align: center;
+    }
+    .score-box .label {
+      display: block;
+      font-size: 0.7rem;
+      color: #888;
+      margin-bottom: 0.2rem;
+    }
+    .score-box .value {
+      display: block;
+      font-size: 1.6rem;
+      font-weight: 900;
+    }
+    #score-x .value { color: #e94560; }
+    #score-draw .value { color: #aaa; }
+    #score-o .value { color: #4fc3f7; }
+
+    /* Status message */
+    #status-msg {
+      font-size: 1rem;
+      color: #bbb;
+      min-height: 1.4rem;
+    }
+    #status-msg span { font-weight: 700; }
+
+    /* Board */
+    #board-wrap {
+      position: relative;
+      width: min(90vw, 360px);
+    }
+
+    #board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      aspect-ratio: 1;
+    }
+
+    .cell {
+      background: #16213e;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(2rem, 10vw, 4rem);
+      font-weight: 900;
+      user-select: none;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .cell:hover:not(.taken) { background: #0f3460; transform: scale(1.04); }
+    .cell.taken { cursor: default; }
+    .cell.x { color: #e94560; }
+    .cell.o { color: #4fc3f7; }
+    .cell.winner {
+      background: #ffd700;
+      color: #1a1a2e !important;
+      animation: pulse 0.4s ease;
+    }
+    @keyframes pulse {
+      0%   { transform: scale(1); }
+      50%  { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+
+    /* Overlay */
+    #overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(26, 26, 46, 0.93);
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.2rem;
+      backdrop-filter: blur(4px);
+    }
+    #overlay.hidden { display: none; }
+
+    #overlay-msg {
+      font-size: clamp(1.2rem, 5vw, 1.8rem);
+      font-weight: 900;
+      text-align: center;
+      padding: 0 1rem;
+    }
+
+    /* Buttons */
+    .action-btn {
+      padding: 0.6rem 1.4rem;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s, opacity 0.12s;
+    }
+    .action-btn:hover { transform: translateY(-2px); opacity: 0.9; }
+    .action-btn:active { transform: translateY(0); }
+
+    #btn-next {
+      background: linear-gradient(135deg, #e94560, #4fc3f7);
+      color: #fff;
+      font-size: 1rem;
+      padding: 0.7rem 1.8rem;
+    }
+
+    #controls {
+      display: flex;
+      gap: 0.8rem;
+      direction: ltr;
+    }
+    #btn-restart { background: #16213e; color: #eaeaea; border: 1px solid #0f3460; }
+    #btn-menu    { background: #16213e; color: #eaeaea; border: 1px solid #0f3460; }
+  </style>
+</head>
+<body>
+
+  <!-- Screen 1: Mode selection -->
+  <div id="screen-mode" class="screen active">
+    <h1>✕ ○</h1>
+    <p>איקס עיגול</p>
+    <button id="btn-pvp" class="mode-btn">👥 שחקן נגד שחקן</button>
+    <button id="btn-ai"  class="mode-btn">🤖 שחקן נגד מחשב</button>
+  </div>
+
+  <!-- Screen 2: Game -->
+  <div id="screen-game" class="screen">
+
+    <div id="scoreboard">
+      <div class="score-box" id="score-x">
+        <span class="label" id="label-x">שחקן 1 (X)</span>
+        <span class="value" id="score-x-val">0</span>
+      </div>
+      <div class="score-box" id="score-draw">
+        <span class="label">תיקו</span>
+        <span class="value" id="score-draw-val">0</span>
+      </div>
+      <div class="score-box" id="score-o">
+        <span class="label" id="label-o">שחקן 2 (O)</span>
+        <span class="value" id="score-o-val">0</span>
+      </div>
+    </div>
+
+    <div id="status-msg"></div>
+
+    <div id="board-wrap">
+      <div id="board">
+        <div class="cell" data-index="0"></div>
+        <div class="cell" data-index="1"></div>
+        <div class="cell" data-index="2"></div>
+        <div class="cell" data-index="3"></div>
+        <div class="cell" data-index="4"></div>
+        <div class="cell" data-index="5"></div>
+        <div class="cell" data-index="6"></div>
+        <div class="cell" data-index="7"></div>
+        <div class="cell" data-index="8"></div>
+      </div>
+
+      <div id="overlay" class="hidden">
+        <div id="overlay-msg"></div>
+        <button id="btn-next" class="action-btn">סיבוב הבא ▶</button>
+      </div>
+    </div>
+
+    <div id="controls">
+      <button id="btn-restart" class="action-btn">משחק חדש</button>
+      <button id="btn-menu"    class="action-btn">תפריט ראשי</button>
+    </div>
+
+  </div>
+
+  <script>
+    const WIN_LINES = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    const state = {
+      mode: null,
+      board: Array(9).fill(null),
+      currentPlayer: 'X',
+      gameOver: false,
+      aiThinking: false,
+      scores: { X: 0, O: 0, draw: 0 }
+    };
+
+    // ── DOM refs ──
+    const cells        = document.querySelectorAll('.cell');
+    const statusMsg    = document.getElementById('status-msg');
+    const overlay      = document.getElementById('overlay');
+    const overlayMsg   = document.getElementById('overlay-msg');
+    const scoreXVal    = document.getElementById('score-x-val');
+    const scoreOVal    = document.getElementById('score-o-val');
+    const scoreDrawVal = document.getElementById('score-draw-val');
+    const labelX       = document.getElementById('label-x');
+    const labelO       = document.getElementById('label-o');
+
+    // ── Screens ──
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    // ── Init ──
+    function initGame(mode) {
+      state.mode = mode;
+      state.scores = { X: 0, O: 0, draw: 0 };
+      labelX.textContent = 'שחקן 1 (X)';
+      labelO.textContent = mode === 'ai' ? 'מחשב (O)' : 'שחקן 2 (O)';
+      updateScoreboard();
+      showScreen('screen-game');
+      resetBoard();
+    }
+
+    function resetBoard() {
+      state.board.fill(null);
+      state.currentPlayer = 'X';
+      state.gameOver = false;
+      state.aiThinking = false;
+      cells.forEach(c => {
+        c.textContent = '';
+        c.className = 'cell';
+      });
+      overlay.classList.add('hidden');
+      updateStatus();
+    }
+
+    // ── Gameplay ──
+    function handleCellClick(index) {
+      if (state.gameOver || state.aiThinking) return;
+      if (state.board[index] !== null) return;
+      if (state.mode === 'ai' && state.currentPlayer === 'O') return;
+
+      placeMark(index, state.currentPlayer);
+      const result = checkResult();
+      if (result) { endGame(result); return; }
+
+      state.currentPlayer = state.currentPlayer === 'X' ? 'O' : 'X';
+      updateStatus();
+
+      if (state.mode === 'ai' && state.currentPlayer === 'O') {
+        triggerAI();
+      }
+    }
+
+    function placeMark(index, player) {
+      state.board[index] = player;
+      const cell = cells[index];
+      cell.textContent = player;
+      cell.classList.add('taken', player.toLowerCase());
+    }
+
+    function checkResult() {
+      const winner = getWinner(state.board);
+      if (winner) return winner;
+      if (state.board.every(Boolean)) return { draw: true };
+      return null;
+    }
+
+    function endGame(result) {
+      state.gameOver = true;
+      if (result.draw) {
+        state.scores.draw++;
+        overlayMsg.textContent = 'תיקו! 🤝';
+        overlayMsg.style.color = '#eaeaea';
+      } else {
+        state.scores[result.winner]++;
+        result.cells.forEach(i => cells[i].classList.add('winner'));
+        if (result.winner === 'X') {
+          overlayMsg.innerHTML = '<span style="color:#e94560">✕</span> ניצח! 🎉';
+        } else {
+          const name = state.mode === 'ai' ? 'המחשב' : '○';
+          overlayMsg.innerHTML = `<span style="color:#4fc3f7">${name}</span> ניצח! 🎉`;
+        }
+      }
+      updateScoreboard();
+      overlay.classList.remove('hidden');
+    }
+
+    function updateStatus() {
+      if (state.gameOver) return;
+      if (state.mode === 'ai' && state.currentPlayer === 'O') {
+        statusMsg.innerHTML = '<span style="color:#4fc3f7">המחשב חושב...</span>';
+      } else {
+        const color = state.currentPlayer === 'X' ? '#e94560' : '#4fc3f7';
+        const mark = state.currentPlayer === 'X' ? '✕' : '○';
+        const name = state.mode === 'ai' && state.currentPlayer === 'O'
+          ? 'מחשב' : `שחקן ${state.currentPlayer === 'X' ? '1' : '2'}`;
+        statusMsg.innerHTML = `תור של <span style="color:${color}">${mark} ${name}</span>`;
+      }
+    }
+
+    function updateScoreboard() {
+      scoreXVal.textContent    = state.scores.X;
+      scoreOVal.textContent    = state.scores.O;
+      scoreDrawVal.textContent = state.scores.draw;
+    }
+
+    // ── AI ──
+    function triggerAI() {
+      state.aiThinking = true;
+      updateStatus();
+      setTimeout(() => {
+        const move = getBestMove();
+        placeMark(move, 'O');
+        const result = checkResult();
+        state.aiThinking = false;
+        if (result) { endGame(result); return; }
+        state.currentPlayer = 'X';
+        updateStatus();
+      }, 420);
+    }
+
+    function getBestMove() {
+      const board = [...state.board];
+      let bestScore = -Infinity;
+      let bestMove = -1;
+      for (let i = 0; i < 9; i++) {
+        if (board[i] !== null) continue;
+        board[i] = 'O';
+        const score = minimax(board, 0, false);
+        board[i] = null;
+        if (score > bestScore) { bestScore = score; bestMove = i; }
+      }
+      return bestMove;
+    }
+
+    function minimax(board, depth, isMaximizing) {
+      const result = getWinner(board);
+      if (result) {
+        if (result.winner === 'O') return 10 - depth;
+        if (result.winner === 'X') return depth - 10;
+        return 0;
+      }
+      if (board.every(Boolean)) return 0;
+
+      if (isMaximizing) {
+        let best = -Infinity;
+        for (let i = 0; i < 9; i++) {
+          if (board[i] !== null) continue;
+          board[i] = 'O';
+          best = Math.max(best, minimax(board, depth + 1, false));
+          board[i] = null;
+        }
+        return best;
+      } else {
+        let best = Infinity;
+        for (let i = 0; i < 9; i++) {
+          if (board[i] !== null) continue;
+          board[i] = 'X';
+          best = Math.min(best, minimax(board, depth + 1, true));
+          board[i] = null;
+        }
+        return best;
+      }
+    }
+
+    function getWinner(board) {
+      for (const [a, b, c] of WIN_LINES) {
+        if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+          return { winner: board[a], cells: [a, b, c] };
+        }
+      }
+      return null;
+    }
+
+    // ── Event Listeners ──
+    document.getElementById('btn-pvp').addEventListener('click', () => initGame('pvp'));
+    document.getElementById('btn-ai').addEventListener('click',  () => initGame('ai'));
+
+    document.getElementById('board').addEventListener('click', e => {
+      const cell = e.target.closest('.cell');
+      if (cell) handleCellClick(+cell.dataset.index);
+    });
+
+    document.getElementById('btn-restart').addEventListener('click', () => {
+      state.scores = { X: 0, O: 0, draw: 0 };
+      updateScoreboard();
+      resetBoard();
+    });
+
+    document.getElementById('btn-menu').addEventListener('click', () => {
+      showScreen('screen-mode');
+    });
+
+    document.getElementById('btn-next').addEventListener('click', resetBoard);
+  </script>
+</body>
+</html>
